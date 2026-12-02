@@ -183,6 +183,39 @@ export default function App() {
     a.click()
   }
 
+  async function downloadAudioOnly() {
+    if (!audioUrl) {
+      return
+    }
+
+    setClicked(true)
+    let audioFile: Uint8Array
+    try {
+      MainStore.setState({ mergeProgress: 0, mergeOperation: "Downloading" })
+      audioFile = await fetchFile(audioUrl)
+      MainStore.setState({ mergeProgress: 100 })
+    } catch (e) {
+      setError("Failed to download audio file. Try again or kindly contact the developer. Error#5")
+      setClicked(false)
+      return
+    }
+
+    await ffmpeg.writeFile("audio.mp4", audioFile)
+    const fileData = await ffmpeg.readFile("audio.mp4")
+    const data = new Uint8Array(fileData as unknown as ArrayBuffer)
+    const mergedUrl = URL.createObjectURL(new Blob([data.buffer], { type: "video/mp4" }))
+    setClicked(false)
+    setError(null)
+    MainStore.setState({ mergeProgress: 0 })
+
+    // download the file automatically using a fake anchor element
+    const a = document.createElement("a")
+    a.hidden = true
+    a.href = mergedUrl
+    a.download = title + "_audio.mp4"
+    a.click()
+  }
+
   // Download only one stream (video + audio + transcript)
   async function downloadStream(videoUrlToDownload: string, streamId: number) {
     if (!videoUrlToDownload) {
@@ -331,8 +364,28 @@ export default function App() {
       )}
       <h1 className="text-2xl font-bold">Echo360 Downloader</h1>
       <h2 className="text-lg break-all">{nameOfFile}</h2>
-      {error && <h2 className="text-red-500">{error}</h2>}
-      {loading ? (
+      {error ? (
+        <>
+          <h2 className="text-red-500">{error}</h2>
+          <button
+            className="w-full border-2 py-2 px-4 rounded-lg hover:bg-zinc-600 transition text-center disabled:cursor-not-allowed disabled:bg-zinc-600"
+            onClick={() => {
+              UrlStore.persist.clearStorage()
+              location.reload()
+            }}
+          >
+            Try Again
+          </button>
+          <a
+            href="https://github.com/mohsen-ameli/echo360-downloader/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline text-blue-400"
+          >
+            Report this issue on GitHub
+          </a>
+        </>
+      ) : loading ? (
         <div className="absolute w-full h-full bg-[#242424e8] text-lg left-0 top-0 flex flex-col items-center justify-center">
           <h1 className="text-xl text-white">Loading...</h1>
         </div>
@@ -356,6 +409,13 @@ export default function App() {
               </button>
             </>
           )}
+          <button
+            className="border-2 py-2 px-4 rounded-lg hover:bg-zinc-600 transition text-center disabled:cursor-not-allowed disabled:bg-zinc-600"
+            onClick={downloadAudioOnly}
+            disabled={clicked}
+          >
+            {!clicked ? "Download Audio Only" : "Downloading..."}
+          </button>
           <button
             className="border-2 py-2 px-4 rounded-lg hover:bg-zinc-600 transition text-center disabled:cursor-not-allowed disabled:bg-zinc-600"
             onClick={downloadAllInOne}
@@ -390,14 +450,24 @@ export default function App() {
         </span>
       </p>
 
-      <a
-        href="https://www.buymeacoffee.com/mohsenameli"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="underline text-blue-400 text-xs text-start"
-      >
-        Buy me a coffee
-      </a>
+      <div className="flex justify-between w-full">
+        <a
+          href="https://github.com/mohsen-ameli/echo360-downloader"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs text-blue-400 underline"
+        >
+          Project on GitHub
+        </a>
+        <a
+          href="https://www.buymeacoffee.com/mohsenameli"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline text-blue-400 text-xs text-start"
+        >
+          Buy me a coffee
+        </a>
+      </div>
     </div>
   )
 }
